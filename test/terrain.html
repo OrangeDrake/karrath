@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#222">
+<script src="../js/util.js"></script><script src="../js/data.js"></script><script src="../js/mapgen.js"></script><script src="../js/model3d.js"></script><script src="../js/terrain.js"></script>
+<script>
+const q = new URLSearchParams(location.search), map = generateMap({ seed: 'x' + (q.get('s') || 1), size: 56, players: 2, type: q.get('t') || 'plateaus', theme: q.get('th') || 'gold' });
+const w = { W: 56, H: 56, map, spice: map.spice, dirtySpice: new Set() }, t = new Terrain(w, map.theme), t0 = performance.now();
+const cv = document.createElement('canvas'); cv.width = 1500; cv.height = 1000; document.body.append(cv); const g = cv.getContext('2d');
+const s = map.starts[0], cx = Math.max(0, Math.min(3, (s.x / 8 | 0) - 1)), cy = Math.max(0, Math.min(4, (s.y / 8 | 0) - 1));
+for (let y = 0; y < 3; y++) for (let x = 0; x < 4; x++) { const i = (cy + y) * t.cw + cx + x; t.chunk(i); g.drawImage(t.chunks[i].c, x * 384, y * 384); }
+document.title = ((performance.now() - t0) / 12 | 0) + ' ms/blok';
+</script>

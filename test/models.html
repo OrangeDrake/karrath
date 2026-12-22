@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><title>Přehled modelů</title><body style="background:#c89f66;margin:8px;font:12px sans-serif">
+<script src="../js/util.js"></script><script src="../js/data.js"></script><script src="../js/model3d.js"></script><script src="../js/models.js"></script>
+<script>
+const t0 = performance.now(), q = new URLSearchParams(location.search).get('k') || 'u';
+const add = (id, f, w, h) => { const d = document.createElement('div'); d.style = 'display:inline-block;text-align:center;margin:3px'; d.append(Sprites.icon(id, f, FACTIONS[f].color, w, h), document.createElement('br'), id); document.body.append(d); };
+if (q === 'u') for (const k in UNITS) { if (k === 'worm') continue; add(k, UNITS[k].fac || 'aldarin', 190, 160); }
+else FACTION_IDS.forEach((f, i) => { for (const k in BUILDINGS) if (i === +q) add(k, f, 260, 260); });
+if (q === 'u') { for (const f of [0, 3, 5]) document.body.append(Sprites.worm('maw', f).c); document.body.append(Sprites.worm('seg', 0).c); }
+document.title = 'hotovo ' + (performance.now() - t0 | 0) + ' ms';
+</script>
