@@ -52,7 +52,7 @@ class World {
         this.addUnit(t, i, s.x + 0.5 + Math.cos(a) * 3.6, s.y + 0.5 + Math.sin(a) * 3.6, toC);
       });
     });
-    for (let k = 0; k < (map.worms | 0); k++) this.spawnWorm();
+    this.wormAct = WORM_ACT[opts.worms] || WORM_ACT.normal; if (opts.worms !== 'off') for (let k = 0; k < (map.worms | 0); k++) this.spawnWorm();
     this.updatePower(); this.updateVision(); this.ais = [];
   }
 

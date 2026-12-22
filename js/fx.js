@@ -6,11 +6,15 @@ const FxTex = (() => {
   const c = {}; const mk = (w, h, f) => { const v = document.createElement('canvas'); v.width = w; v.height = h; f(v.getContext('2d')); return v; };
   return {
     glow(col) { return c['g' + col] || (c['g' + col] = mk(64, 64, g => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, `rgba(${col},1)`); r.addColorStop(0.25, `rgba(${col},.55)`); r.addColorStop(0.6, `rgba(${col},.14)`); r.addColorStop(1, `rgba(${col},0)`); g.fillStyle = r; g.fillRect(0, 0, 64, 64); })); },
-    puff(col, k = 0) { const id = 'p' + col + k; return c[id] || (c[id] = mk(64, 64, g => { const im = g.createImageData(64, 64), n = new Noise(k * 31 + 5), q = col.split(',').map(Number); for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const dx = (x - 32) / 32, dy = (y - 32) / 32, d = Math.hypot(dx, dy), v = n.fbm(x * 0.09, y * 0.09, 3), a = clamp((1 - d) * 1.7 - (1 - v) * 1.05 + 0.12, 0, 1), l = 0.82 + (v - 0.5) * 0.7 - (dx * 0.62 + dy * 0.35) * 0.2, i = (y * 64 + x) * 4; im.data[i] = q[0] * l; im.data[i + 1] = q[1] * l; im.data[i + 2] = q[2] * l; im.data[i + 3] = a * 255; } g.putImageData(im, 0, 0); })); },
+    // objemový výbuch z Blenderu: tvar 0..3, postup 0..1
+    boom(k, t) { const s = Sheets.has('land/boom') && Sheets.get('land/boom', ''); return s && s.st === 1 ? Sheets.cell(s, 0, (k & 3) * 16 + Math.min(15, (t * 16) | 0)) : null; },
+    // výřez z archu do čtverce, volitelně obarvený
+    cut(key, i, q, size, col) { if (!Sheets.has(key)) return null; const s = Sheets.get(key, ''); if (s.st !== 1) return null; const r = Sheets.cell(s, 0, i), m = (r.w * (1 - q)) / 2; return mk(size, size, g => { const d = () => g.drawImage(r.c, r.x + m, r.y + m, r.w * q, r.h * q, 0, 0, size, size); d(); if (col) { g.globalCompositeOperation = 'multiply'; const q = col.split(',').map(Number), f = Math.min(1.3, 255 / Math.max(...q)); g.fillStyle = `rgb(${q.map(v => (v * f) | 0)})`; /* zesvětlit bez posunu odstínu */ g.fillRect(0, 0, size, size); g.globalCompositeOperation = 'destination-in'; d(); } }); },
+    puff(col, k = 0) { const id = 'p' + col + k; const b = c[id] || this.cut('land/smoke', k % 8, 0.82, 96, col); if (b) return (c[id] = b); return c[id + 'x'] || (c[id + 'x'] = mk(64, 64, g => { const im = g.createImageData(64, 64), n = new Noise(k * 31 + 5), q = col.split(',').map(Number); for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const dx = (x - 32) / 32, dy = (y - 32) / 32, d = Math.hypot(dx, dy), v = n.fbm(x * 0.09, y * 0.09, 3), a = clamp((1 - d) * 1.7 - (1 - v) * 1.05 + 0.12, 0, 1), l = 0.82 + (v - 0.5) * 0.7 - (dx * 0.62 + dy * 0.35) * 0.2, i = (y * 64 + x) * 4; im.data[i] = q[0] * l; im.data[i + 1] = q[1] * l; im.data[i + 2] = q[2] * l; im.data[i + 3] = a * 255; } g.putImageData(im, 0, 0); })); },
     // plamen: protáhlá kapka se zvlněným okrajem
     flame(k, h = 0) { const id = 'l' + k + '_' + h; return c[id] || (c[id] = mk(48, 80, g => { const im = g.createImageData(48, 80), n = new Noise(k * 23 + 11), RAMP = [[150, 32, 10], [226, 84, 16], [250, 142, 32], [255, 206, 92]]; for (let y = 0; y < 80; y++) for (let x = 0; x < 48; x++) { const u = 1 - y / 80, sway = (n.at(u * 3.2 + k, 3) - 0.5) * 26 * u, w = 19 * Math.pow(Math.sin(Math.PI * Math.pow(clamp(u, 0, 1), 0.55)), 0.9) * (1.05 - u * 0.5), e = 1 - Math.abs(x - 24 - sway) / Math.max(1, w), q = clamp(e + (n.fbm(x * 0.16, y * 0.09, 2) - 0.5) * 0.7, 0, 1), t = clamp(q * 1.25 * (1.15 - u * 0.6) - h * 0.2, 0, 0.999) * 3, j = t | 0, f = t - j, i = (y * 48 + x) * 4; for (let m = 0; m < 3; m++) im.data[i + m] = lerp(RAMP[j][m], RAMP[j + 1][m], f); im.data[i + 3] = 255 * smooth(0.02, 0.5, q) * smooth(0, 0.08, u) * 0.92; } g.putImageData(im, 0, 0); })); },
     // k = tvar, h = fáze chladnutí 0..3 (bílý žár -> oranžová -> rudá -> saze)
-    fire(k, h = 0) { const id = 'f' + k + '_' + h; return c[id] || (c[id] = mk(64, 64, g => { const im = g.createImageData(64, 64), n = new Noise(k * 17 + 3), RAMP = [[60, 20, 14], [168, 40, 14], [240, 104, 22], [255, 184, 62], [255, 246, 206]]; for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const d = Math.hypot(x - 32, y - 32) / 32, v = n.fbm(x * 0.12, y * 0.12, 3), q = clamp((1 - d) * 1.55 - (1 - v) * 0.95 + 0.1, 0, 1), t = clamp(q * (2.1 - h * 0.42) - h * 0.1, 0, 0.999) * 4, j = t | 0, f = t - j, A = RAMP[j], B = RAMP[j + 1], i = (y * 64 + x) * 4; for (let m = 0; m < 3; m++) im.data[i + m] = lerp(A[m], B[m], f); im.data[i + 3] = 255 * clamp(q * 3.2, 0, 1) * (h === 3 ? 0.75 : 1); } g.putImageData(im, 0, 0); })); },
+    fire(k, h = 0) { const id = 'f' + k + '_' + h; const b = c[id] || this.cut('land/boom', (k & 3) * 16 + h, 0.5 + h * 0.09, 72); if (b) return (c[id] = b); return c[id + 'x'] || (c[id + 'x'] = mk(64, 64, g => { const im = g.createImageData(64, 64), n = new Noise(k * 17 + 3), RAMP = [[60, 20, 14], [168, 40, 14], [240, 104, 22], [255, 184, 62], [255, 246, 206]]; for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const d = Math.hypot(x - 32, y - 32) / 32, v = n.fbm(x * 0.12, y * 0.12, 3), q = clamp((1 - d) * 1.55 - (1 - v) * 0.95 + 0.1, 0, 1), t = clamp(q * (2.1 - h * 0.42) - h * 0.1, 0, 0.999) * 4, j = t | 0, f = t - j, A = RAMP[j], B = RAMP[j + 1], i = (y * 64 + x) * 4; for (let m = 0; m < 3; m++) im.data[i + m] = lerp(A[m], B[m], f); im.data[i + 3] = 255 * clamp(q * 3.2, 0, 1) * (h === 3 ? 0.75 : 1); } g.putImageData(im, 0, 0); })); },
   };
 })();
 
@@ -18,13 +22,14 @@ class FX {
   constructor(game) { this.g = game; this.p = []; this.beams = []; this.rings = []; this.lights = []; this.tracks = []; this.texts = []; this.shake = 0; this.flash = 0; this.wreck = []; }
   // k: 'puff' | 'glow' | 'fire' | 'chunk' | 'spark'
   add(k, x, y, z, vx, vy, vz, life, s0, s1, tex, a = 1, grav = 0) { if (this.p.length > 1500) return; this.p.push({ k, fk: (Math.random() * 4) | 0, x, y, z, vx, vy, vz, t: 0, life, s0, s1, tex, a, grav, rot: rnd(TAU), vr: rnd(-1, 1) }); }
-  smoke(x, y, z, s = 0.5, n = 1, col = '70,62,58', a = 0.55) { for (let i = 0; i < n; i++) this.add('puff', x + rnd(-0.1, 0.1) * s, y + rnd(-0.1, 0.1) * s, z, 0.12 + rnd(-0.1, 0.1), rnd(-0.1, 0.1), rnd(0.25, 0.6), rnd(0.9, 1.8), s * 0.5, s * 1.5, FxTex.puff(col, (Math.random() * 3) | 0), a); }
-  dust(x, y, n = 3, s = 0.4, v = 0.5) { const c = this.g.dustCol; for (let i = 0; i < n; i++) { const a = rnd(TAU); this.add('puff', x, y, 0.05, Math.cos(a) * v * rnd(0.3, 1), Math.sin(a) * v * rnd(0.3, 1), rnd(0.05, 0.35), rnd(0.5, 1.2), s * 0.4, s * 1.5, FxTex.puff(c, (Math.random() * 3) | 0), 0.42); } }
+  smoke(x, y, z, s = 0.5, n = 1, col = '70,62,58', a = 0.55) { for (let i = 0; i < n; i++) this.add('puff', x + rnd(-0.1, 0.1) * s, y + rnd(-0.1, 0.1) * s, z, 0.12 + rnd(-0.1, 0.1), rnd(-0.1, 0.1), rnd(0.25, 0.6), rnd(0.9, 1.8), s * 0.5, s * 1.5, FxTex.puff(col, (Math.random() * 8) | 0), a); }
+  dust(x, y, n = 3, s = 0.4, v = 0.5) { const c = this.g.dustCol; for (let i = 0; i < n; i++) { const a = rnd(TAU); this.add('puff', x, y, 0.05, Math.cos(a) * v * rnd(0.3, 1), Math.sin(a) * v * rnd(0.3, 1), rnd(0.05, 0.35), rnd(0.5, 1.2), s * 0.4, s * 1.5, FxTex.puff(c, (Math.random() * 8) | 0), 0.42); } }
   sparks(x, y, z, n, col = '255,200,110', v = 2.4) { for (let i = 0; i < n; i++) { const a = rnd(TAU), q = v * rnd(0.3, 1); this.add('spark', x, y, z, Math.cos(a) * q, Math.sin(a) * q, rnd(0.5, 2.4), rnd(0.2, 0.55), 0.05, 0.02, FxTex.glow(col), 1, 5); } }
   light(x, y, r, col, life, a = 0.6) { this.lights.push({ x, y, r, tex: FxTex.glow(col), t: 0, life, a }); }
   boom(x, y, z, s) {
-    for (let i = 0; i < 4 + s * 5; i++) { const a = rnd(TAU), v = s * rnd(0.1, 0.75); this.add('fire', x + Math.cos(a) * s * 0.12, y + Math.sin(a) * s * 0.12, z, Math.cos(a) * v, Math.sin(a) * v, rnd(0.1, 0.8) * s, rnd(0.3, 0.65), s * 0.35, s * rnd(0.7, 1.15), FxTex.fire((Math.random() * 4) | 0), 1); }
-    for (let i = 0; i < 3 + s * 4; i++) { const a = rnd(TAU), v = s * rnd(0.1, 0.5); this.add('puff', x, y, z, Math.cos(a) * v + 0.15, Math.sin(a) * v, rnd(0.3, 0.9) * Math.min(1.4, s), rnd(1, 2.3), s * 0.45, s * 1.35, FxTex.puff('54,47,45', (Math.random() * 3) | 0), 0.62); }
+    const vol = FxTex.boom(0, 0); if (vol) { this.add('boom', x, y, z + s * 0.12, 0.05, 0, 0.35 * s, 0.95 + s * 0.25, s * 2.3, 0, null, 1); for (let i = 0; i < s * 2.2; i++) { const a = rnd(TAU), v = s * rnd(0.25, 0.7); this.add('boom', x + Math.cos(a) * s * 0.35, y + Math.sin(a) * s * 0.3, z, Math.cos(a) * v, Math.sin(a) * v, rnd(0.1, 0.5) * s, rnd(0.6, 1.1), s * rnd(0.8, 1.5), 0, null, 1); } }
+    else for (let i = 0; i < 4 + s * 5; i++) { const a = rnd(TAU), v = s * rnd(0.1, 0.75); this.add('fire', x + Math.cos(a) * s * 0.12, y + Math.sin(a) * s * 0.12, z, Math.cos(a) * v, Math.sin(a) * v, rnd(0.1, 0.8) * s, rnd(0.3, 0.65), s * 0.35, s * rnd(0.7, 1.15), FxTex.fire((Math.random() * 4) | 0), 1); }
+    for (let i = 0; i < (vol ? 1 + s * 2 : 3 + s * 4); i++) { const a = rnd(TAU), v = s * rnd(0.1, 0.5); this.add('puff', x, y, z, Math.cos(a) * v + 0.15, Math.sin(a) * v, rnd(0.3, 0.9) * Math.min(1.4, s), rnd(1, 2.3), s * 0.45, s * 1.35, FxTex.puff('54,47,45', (Math.random() * 8) | 0), 0.62); }
     this.sparks(x, y, z, 6 + s * 7, '255,190,90', 2 + s * 1.4); this.light(x, y, s * 3.2, '255,170,80', 0.35, 0.75);
     for (let i = 0; i < s * 4; i++) { const a = rnd(TAU), v = rnd(0.6, 2) * s; this.add('chunk', x, y, z, Math.cos(a) * v, Math.sin(a) * v, rnd(1.5, 3.4), rnd(0.6, 1.1), 0.07, 0.05, null, 1, 6); }
   }
@@ -38,12 +43,20 @@ class FX {
     this.ambient(dt);
   }
   // průběžné efekty podle stavu světa
+  // prach kolem výpadu červa: vyražení, dopad hlavy, zmizení ocasu
+  wormFx(u, k, dt) {
+    const L = WORM_LAND[u.side || 0], c = this.g.dustCol, ring = (x, y, n, r, v, a) => { for (let i = 0; i < n; i++) { const q = rnd(TAU); this.add('puff', x + Math.cos(q) * r, y + Math.sin(q) * r * 0.9, 0.05, Math.cos(q) * v * rnd(0.5, 1), Math.sin(q) * v * rnd(0.4, 0.8), rnd(0.1, 0.7), rnd(0.7, 1.5), 0.4, rnd(1.1, 1.8), FxTex.puff(c, (Math.random() * 8) | 0), a); } };
+    const at = q => (u.fxK || 0) < q && k >= q; if (k < (u.fxK || 0)) u.fxK = 0;
+    if (at(0.14)) { ring(u.x, u.y, 14, 1.1, 2.2, 0.4); this.kick(u.x, u.y, 8); } if (at(0.8)) this.kick(u.x, u.y, 6);
+    if (at(1.52)) { ring(u.x + L[0], u.y + L[1], 18, 1.0, 2.4, 0.45); this.kick(u.x + L[0], u.y + L[1], 11); this.snd('dig', u.x, u.y, 1.2); }
+    if (k > 0.1 && k < 1.5 && Math.random() < dt * 14) ring(u.x, u.y, 1, 1.2, 0.8, 0.3); if (k > 1.5 && k < 2.6 && Math.random() < dt * 16) ring(u.x + L[0], u.y + L[1], 1, 1.2, 0.9, 0.3); u.fxK = k;
+  }
   ambient(dt) {
     const g = this.g, w = g.world, t = w.time, R = g.rend; if (g.paused || !g.running) return;
     const vis = (x, y) => R.onScreen(x, y, 2) && w.visibleTo(g.team, x, y);
     for (const u of w.units) {
       if (u.dead || u.carried || !vis(u.x, u.y)) continue;
-      if (u.def.worm) { if (u.ws === 'sleep') continue; if (u.moving && Math.random() < dt * (u.ws === 'hunt' ? 26 : 9)) this.dust(u.x + rnd(-0.4, 0.4), u.y + rnd(-0.4, 0.4), 1, 0.8, 0.7); continue; }
+      if (u.def.worm) { if (u.ws === 'sleep') continue; if (u.ws === 'eat') { this.wormFx(u, WORM_EAT - (u.wt - t), dt); continue; } if (u.moving && Math.random() < dt * (u.ws === 'hunt' ? 26 : 9)) this.dust(u.x + rnd(-0.4, 0.4), u.y + rnd(-0.4, 0.4), 1, 0.8, 0.7); continue; }
       if (!w.canSee(g.team, u)) continue;
       if (u.moving && !u.def.air && w.onSand(u) && u.arm !== 'inf') {
         if (Math.random() < dt * 5 * u.sp) this.dust(u.x - Math.cos(u.ang) * 0.4 + rnd(-0.15, 0.15), u.y - Math.sin(u.ang) * 0.4 + rnd(-0.15, 0.15), 1, u.def.hover ? 0.7 : 0.45, 0.25);
@@ -69,8 +82,8 @@ class FX {
     for (const z of w.zones) {
       if (!vis(z.x, z.y)) continue; const a = rnd(TAU), r = Math.sqrt(Math.random()) * z.r, x = z.x + Math.cos(a) * r, y = z.y + Math.sin(a) * r;
       if (z.kind === 'fire' && Math.random() < dt * 20 * z.r) { this.add('fire', x, y, 0.05, 0, 0, rnd(0.15, 0.4), rnd(0.5, 1), rnd(0.42, 0.7), 0.28, FxTex.fire((Math.random() * 4) | 0), 0.9); if (Math.random() < 0.2) this.smoke(x, y, 0.5, 0.5, 1, '44,40,40', 0.4); }
-      if (z.kind === 'smoke' && Math.random() < dt * 24) this.add('puff', x, y, 0.2, rnd(-0.1, 0.2), rnd(-0.1, 0.1), 0.15, 1.8, 0.8, 1.9, FxTex.puff('178,174,170', (Math.random() * 3) | 0), 0.6);
-      if (z.kind === 'gas' && Math.random() < dt * 14 * z.r) this.add('puff', x, y, 0.15, rnd(-0.2, 0.2), rnd(-0.2, 0.2), 0.15, 1.7, 0.7, 1.8, FxTex.puff('170,96,214', (Math.random() * 3) | 0), 0.55);
+      if (z.kind === 'smoke' && Math.random() < dt * 24) this.add('puff', x, y, 0.2, rnd(-0.1, 0.2), rnd(-0.1, 0.1), 0.15, 1.8, 0.8, 1.9, FxTex.puff('178,174,170', (Math.random() * 8) | 0), 0.6);
+      if (z.kind === 'gas' && Math.random() < dt * 14 * z.r) this.add('puff', x, y, 0.15, rnd(-0.2, 0.2), rnd(-0.2, 0.2), 0.15, 1.7, 0.7, 1.8, FxTex.puff('170,96,214', (Math.random() * 8) | 0), 0.55);
       if (z.kind === 'storm' && Math.random() < dt * 34 * z.r) { const k = z.r * 1.6; this.add('puff', x, y, rnd(0.1, 1.2), -Math.sin(a) * k, Math.cos(a) * k, 0.1, 0.9, 0.7, 1.9, FxTex.puff(Math.random() < 0.6 ? g.stormCol : g.dustCol, (Math.random() * 3) | 0), 0.55); }
     }
     for (const f of w.flybys) if (Math.random() < dt * 30) this.add('puff', f.x, f.y, 1.7, 0, 0, 0, 0.7, 0.12, 0.35, FxTex.puff('220,220,225', 1), 0.35);
@@ -110,7 +123,7 @@ class FX {
       case 'c4': this.snd('alarm', d.t.x, d.t.y, 0.4); break;
       case 'drum': if (sees(d.u.x, d.u.y)) { this.ring(d.u.x, d.u.y, 4, '255,214,120', 0.9, 2); this.snd('drum', d.u.x, d.u.y, 0.6); } break;
       case 'bloom': if (sees(d.x, d.y)) { this.dust(d.x, d.y, 16, 1.2, 2); for (let i = 0; i < 26; i++) this.add('puff', d.x, d.y, 0.1, rnd(-2.4, 2.4), rnd(-2.4, 2.4), rnd(0.6, 2.6), rnd(0.8, 1.8), 0.5, 1.4, FxTex.puff(g.spiceCol, i % 3), 0.65); this.kick(d.x, d.y, 6); this.snd('boomL', d.x, d.y, 0.7); } break;
-      case 'wormBite': if (sees(d.x, d.y)) { for (let i = 0; i < 26; i++) { const a = (i / 26) * TAU; this.add('puff', d.x + Math.cos(a) * 1.05, d.y + Math.sin(a) * 0.9 + 0.15, 0.05, Math.cos(a) * rnd(1, 2.6), Math.sin(a) * rnd(0.8, 2), rnd(0.2, 1), rnd(0.8, 1.6), 0.5, 1.5, FxTex.puff(g.dustCol, i % 3), 0.55); } this.kick(d.x, d.y, 9); this.snd('worm', d.x, d.y, 1.2); } break;
+      case 'wormBite': if (sees(d.x, d.y)) { for (let i = 0; i < 14; i++) { const a = (i / 14) * TAU; this.add('puff', d.x + Math.cos(a) * 1.05, d.y + Math.sin(a) * 0.9 + 0.15, 0.05, Math.cos(a) * rnd(1, 2.6), Math.sin(a) * rnd(0.8, 2), rnd(0.2, 1), rnd(0.8, 1.6), 0.5, 1.5, FxTex.puff(g.dustCol, i % 3), 0.3); } this.kick(d.x, d.y, 6); this.snd('worm', d.x, d.y, 1.2); } break;
       case 'wormDive': if (sees(d.x, d.y)) { this.dust(d.x, d.y, 18, 1.2, 2); this.snd('dig', d.x, d.y); } break;
       case 'eaten': if (d.u.owner === me.id) g.msg(`${d.u.def.name}: pohlceno červem`, 'bad', d.u); break;
       case 'shake': this.kick(d.x, d.y, d.p); break;

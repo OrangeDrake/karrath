@@ -8,8 +8,8 @@ const Pool = {
   start() {
     if (this.ws || this.failed) return !!this.ws;
     const src = `'use strict';const TAU=Math.PI*2,clamp=${clamp},lerp=${lerp},smooth=${smooth},mulberry=${mulberry};
-      const T_SAND=0,T_ROCK=1,T_MOUNT=2,T_DUNE=3,KZ=${KZ},SUN=${JSON.stringify(SUN)},SHX=${SHX},SHY=${SHY};${Noise};let terrainTexCache=null;${TerrainTex};${Terrain};const Raster=(${makeRaster})();let t=null;
-      onmessage=e=>{const d=e.data;if(d.k==='world'){t=new Terrain(d.world,null,d.theme);return;}
+      const T_SAND=0,T_ROCK=1,T_MOUNT=2,T_DUNE=3,KZ=${KZ},SUN=${JSON.stringify(SUN)},SHX=${SHX},SHY=${SHY};${Noise};let terrainTexCache=null,terrainBake=null;${TerrainTex};${Terrain};const Raster=(${makeRaster})();let t=null;
+      onmessage=e=>{const d=e.data;if(d.k==='world'){terrainBake=d.bake;t=new Terrain(d.world,null,d.theme);return;}
         if(d.k==='chunk'){const C=t.C,b=t.pixels(d.i%t.cw*C,((d.i/t.cw)|0)*C,C,C);postMessage({id:d.id,r:b},[b.buffer]);return;}
         const r=Raster.pixels({v:d.v},d.o);postMessage({id:d.id,r},r.S?[r.D.buffer,r.S.buffer]:[r.D.buffer]);};`;
     try {

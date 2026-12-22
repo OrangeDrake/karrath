@@ -210,3 +210,13 @@ const DIFFS = {
 
 const T_SAND = 0, T_ROCK = 1, T_MOUNT = 2, T_DUNE = 3;
 const HARV_CAP = 600;
+// Aktivita divokých červů: násobek čekání mezi lovy, dosah vnímání, rychlost
+const WORM_ACT = {
+  off: { name: 'Vypnutí (žádní)', wait: 1, range: 1, speed: 1 },
+  calm: { name: 'Klidní', wait: 2, range: 0.75, speed: 0.9 },
+  normal: { name: 'Běžní', wait: 1, range: 1, speed: 1 },
+  high: { name: 'Neklidní', wait: 0.5, range: 1.35, speed: 1.1 },
+  fury: { name: 'Zuřiví', wait: 0.2, range: 1.8, speed: 1.2 },
+};
+// Výpad červa: délka, okamžik sklapnutí čelistí a místa, kde se zase zaryje (musí odpovídat blender/worm.py)
+const WORM_EAT = 2.8, WORM_SNAP = 0.8, WORM_LAND = [[1.981, 1.355], [-1.981, 1.355]];

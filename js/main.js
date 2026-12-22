@@ -5,7 +5,7 @@
 class Game {
   constructor(cfg, map) {
     this.cfg = cfg; this.opts = cfg.opts; this.world = new World(map, cfg.players, cfg.opts); this.world.initAI(); this.me = this.world.players[0]; this.team = this.me.team;
-    this.terrain = new Terrain(this.world, map.theme); const T = this.terrain.T; Sprites.dust = T.dust; this.dustCol = T.sand.map(v => Math.min(255, (v * 1.04) | 0)).join(); this.dustLight = T.sand.map(v => Math.min(255, v + 34)).join(); this.spiceCol = T.spice2.join(); this.stormCol = T.sand2.map(v => (v * 0.72) | 0).join();
+    this.terrain = new Terrain(this.world, map.theme); const T = this.terrain.T; Sprites.dust = T.dust; this.sandTint = `rgb(${T.sand.map((v, i) => Math.min(255, (v * [1.08, 1.07, 1.09][i]) | 0)).join()})`; this.dustCol = T.sand.map(v => Math.min(255, (v * 1.04) | 0)).join(); this.dustLight = T.sand.map(v => Math.min(255, v + 34)).join(); this.spiceCol = T.spice2.join(); this.stormCol = T.sand2.map(v => (v * 0.72) | 0).join();
     const y = this.world.blds.find(b => b.owner === 0); this.cam = { x: y.x, y: y.y, z: 48, tz: 48 }; this.sel = new Set(); this.groups = {}; this.mouse = { x: innerWidth / 2, y: innerHeight / 2, in: true }; this.keys = new Set(); this.mode = null; this.drag = null; this.pan = null; this.marks = []; this.pings = []; this.speed = 1; this.paused = false; this.running = false; this.acc = 0; this.last = 0; this.showPaths = true; this.lastEv = null;
     this.rend = new Renderer(this, $('#view')); this.fx = new FX(this); this.world.on((n, d) => { this.fx.on(n, d); this.event(n, d); });
   }
@@ -117,12 +117,12 @@ Game.cur = null;
 const TIPS = ['Koření roste jen v písku a v písku žijí červi. Kombajny před nimi samy ujíždějí na skálu a vyhýbají se i polím u nepřátelské základny.', 'Dělová věž nedosáhne na letadla. Raketová ano, ale potřebuje energii.', 'Jednotky používají schopnosti samy. Pravým tlačítkem na ikonu schopnosti automatiku vypnete.', 'Transportéry samy vozí kombajny k vzdáleným ložiskům.', 'Radar a věže prozradí maskované jednotky, které se příliš přiblíží.', 'Útok-pohyb (klávesa A) je bezpečnější než obyčejný přesun.', 'Zkušené jednotky střílejí silněji a elity se samy opravují. Nenechte je padnout.', 'Najetím na kořenný výron ho odpálíte a získáte nové ložisko.'];
 async function launch(cfg) {
   Game.cur = null; $('#menu').hidden = true; $('#hud').hidden = true; $('#tip').hidden = true; closeModal(); const L = $('#load'), bar = $('#load-p'); bar.style.width = '0'; $('#load-h').textContent = pick(TIPS); L.hidden = false; await new Promise(r => setTimeout(r, 40));
-  Sprites.reset(); const map = generateMap(cfg.params), g = new Game(cfg, map), P = g.world.players; let a = 0, b = 0; const show = () => (bar.style.width = a * 62 + b * 38 + '%');
+  const map = generateMap(cfg.params); Sprites.reset(map.theme); const g = new Game(cfg, map), P = g.world.players; let a = 0, b = 0; const show = () => (bar.style.width = a * 62 + b * 38 + '%');
   // terén a základní sprity počítají vlákna souběžně
-  Sprites.jobs = []; P.forEach((p, i) => { for (const k of i ? ['yard', 'wind', 'refinery', 'barracks'] : Object.keys(BUILDINGS)) if (BM[k]) { Sprites.bg = 1; Sprites.bld(k, p.faction, p.color); Sprites.bg = false; } for (const u of ['inf', 'trike', 'tank']) Sprites.want(u, p.faction, p.color); });
+  Sprites.jobs = []; P.forEach((p, i) => { for (const k of i ? ['yard', 'wind', 'refinery', 'barracks'] : Object.keys(BUILDINGS)) if (BM[k]) Sprites.want(k, p.faction, p.color); for (const u of ['inf', 'trike', 'tank', 'harv']) Sprites.want(u, p.faction, p.color); }); for (const q of ['land/boom', 'land/smoke', 'land/crater']) if (Sheets.has(q)) Sprites.jobs.push(Sheets.get(q, '').p); if ((map.worms && g.opts.worms !== 'off') || P.some(p => p.faction === 'zahir')) for (const q of ['worm/breach', 'worm/swim', 'worm/wake']) if (Sheets.has(q)) Sprites.jobs.push(Sheets.get(q, g.sandTint).p);
   const J = Sprites.jobs; Sprites.jobs = null; let n = 0; await Promise.all([g.terrain.buildAll(p => { a = p; show(); }), ...J.map(j => j.then(() => { b = ++n / J.length; show(); }))]);
-  P.forEach(p => { Sprites.want('yard', p.faction, p.color); Sprites.want('harv', p.faction, p.color); });
-  UI.init(g); L.hidden = true; $('#hud').hidden = false; g.rend.resize(); Game.cur = g; g.running = true; g.setMode(null); requestAnimationFrame(t => g.loop(t));
+  P.forEach(p => { for (const u of ['mcv', 'carry', 'quad', 'rocket', 'gturret', 'rturret']) Sprites.want(u, p.faction, p.color); });
+  await g.terrain.props(); UI.init(g); L.hidden = true; $('#hud').hidden = false; g.rend.resize(); Game.cur = g; g.running = true; g.setMode(null); requestAnimationFrame(t => g.loop(t));
 }
 function quit() { Game.cur = null; closeModal(); $('#hud').hidden = true; $('#tip').hidden = true; if (window.speechSynthesis) speechSynthesis.cancel(); Menu.open(); }
 

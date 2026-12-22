@@ -31,7 +31,19 @@ Strategie v reálném čase ve stylu klasických pouštních RTS. Běží v proh
 
 ## Kód
 
-Čistý JavaScript bez sestavování a bez obrázků; grafika i zvuk vznikají výpočtem. Čísla jednotek a budov jsou v `js/data.js`, schopnosti v `js/abilities.js`, generátor map v `js/mapgen.js`.
+Čistý JavaScript bez sestavování. Grafika je vykreslená v Blenderu (složka `assets`), zvuk vzniká výpočtem. Když obrázky chybí, hra použije jednodušší vypočítanou kresbu. Čísla jednotek a budov jsou v `js/data.js`, schopnosti v `js/abilities.js`, generátor map v `js/mapgen.js`.
+
+## Grafika z Blenderu
+
+Modely jsou skripty ve složce `blender`: `units.py` vozidla a letadla, `men.py` pěchota, `worm.py` písečný červ (model i animace výpadu), `blds.py` budovy, `land.py` krajina, výbuchy a obraz do menu, `kit.py` materiály a studio. Vyžaduje Blender 5.2 a grafickou kartu NVIDIA (CUDA).
+
+```
+blender -b --python blender/render.py -- units vorgath tank    jen některé jednotky
+blender -b --python blender/render.py -- bld sylith            budovy frakce
+blender -b --python blender/render.py -- worm breach,swim,wake    červ (asi 10 minut)
+blender -b --python blender/render.py -- land tiles,props,fx,craters,hero
+python blender/manifest.py                                     nakonec vždy: seznam obrázků pro hru
+```
 
 ## Testy (Node.js)
 

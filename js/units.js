@@ -19,7 +19,7 @@ Object.assign(World.prototype, {
       const x = 3 + Math.random() * (this.W - 6), y = 3 + Math.random() * (this.H - 6);
       if (this.tile(x, y) === T_ROCK || this.tile(x, y) === T_MOUNT) continue;
       if (this.map.starts.some(s => hypot(s.x - x, s.y - y) < 15)) continue;
-      const w = this.addUnit('worm', NEUTRAL, x, y, rnd(TAU)); w.under = true; w.ws = 'roam'; w.wt = this.time + rnd(130, 200); return w;
+      const w = this.addUnit('worm', NEUTRAL, x, y, rnd(TAU)); w.under = true; w.ws = 'roam'; w.wt = this.time + rnd(130, 200) * this.wormAct.wait; return w;
     }
   },
 
@@ -497,38 +497,42 @@ Object.assign(World.prototype, {
     return v;
   },
   updateWorm(w, dt) {
-    const t = this.time, tame = w.tame !== undefined;
+    const t = this.time, tame = w.tame !== undefined, act = tame ? WORM_ACT.normal : this.wormAct;
     if (tame && t > w.tameT && w.ws !== 'dive') { w.ws = 'dive'; w.wt = t + 1.4; this.emit('wormDive', { x: w.x, y: w.y }); }
-    if (w.ws === 'dive') { if (t > w.wt) { if (tame) { w.dead = true; this.ents.delete(w.id); } else { w.ws = 'sleep'; w.under = true; w.wt = t + rnd(60, 100); } } return; }
+    if (w.ws === 'dive') { if (t > w.wt) { if (tame) { w.dead = true; this.ents.delete(w.id); } else { w.ws = 'sleep'; w.under = true; w.wt = t + rnd(60, 100) * act.wait; } } return; }
     if (w.ws === 'sleep') { w.under = true; w.hp = Math.min(w.maxHp, w.hp + 25 * dt); if (t > w.wt) { w.ws = 'roam'; w.wt = t; } return; }
     if (w.ws === 'eat') {
       w.under = false; w.sp = 0;
-      if (w.wt - t < 0.85 && w.prey) {
+      if (w.wt - t < WORM_EAT - WORM_SNAP && w.prey) {
         const e = this.get(w.prey); w.prey = 0;
         if (e && !e.dead && !e.carried && dist(e, w) < 1.5) { this.emit('eaten', { u: e, w }); if (e.owner >= 0) this.players[e.owner].stats.lost++; if (w.tame !== undefined && w.tame !== e.owner) this.players[w.tame].stats.killed++; e.dead = true; e.eaten = true; this.ents.delete(e.id); w.meals = (w.meals || 0) + 1; }
       }
-      if (t > w.wt) { if (tame) { w.ws = 'roam'; w.wt = 0; } else { w.ws = w.meals >= 2 ? 'dive' : 'sleep'; w.wt = t + (w.ws === 'dive' ? 1.2 : rnd(50, 90)); w.meals %= 2; } }
+      if (t > w.wt) {
+        const L = WORM_LAND[w.side], q = this.tile(w.x + L[0], w.y + L[1]); if (q === T_SAND || q === T_DUNE) { w.x = w.px = w.x + L[0]; w.y = w.py = w.y + L[1]; w.ang = Math.atan2(L[1], L[0]); }
+        if (tame) { w.ws = 'roam'; w.wt = 0; } else { w.ws = w.meals >= 2 ? 'dive' : 'sleep'; w.wt = t + (w.ws === 'dive' ? 1.2 : rnd(50, 90) * act.wait); w.meals %= 2; } }
       return;
     }
     if (w.hp < w.maxHp * 0.35 && !tame) { w.ws = 'dive'; w.wt = t + 1.2; w.hp = w.maxHp * 0.4; this.emit('wormDive', { x: w.x, y: w.y }); return; }
     w.under = t - (w.surfT || -9) > 1.2 && !(w.ws === 'hunt' && w.close);
     // výběr kořisti
     if (this.tick % 20 === w.id % 20) {
-      let best = null, bs = 0; const R = tame ? 14 : 9;
+      let best = null, bs = 0; const R = tame ? 14 : 9 * act.range;
       if (t > w.wt) this.eachNear(w.x, w.y, R, e => {
         if (tame) { if (e.def.air || e.def.worm || !this.onSand(e) || !this.enemies(w.tame, e.owner)) return; }
         const v = tame ? 1 : this.vibration(e); if (!v) return;
         const s = v / (3 + dist(e, w)); if (s > bs) { bs = s; best = e; }
       });
-      if (best && bs > 0.05) { if (w.ws !== 'hunt') { w.ws = 'hunt'; for (const p of this.players) if (p.id === best.owner) this.warn(p, 'worm', 'Pozor, písečný červ!', best, 14); } w.prey = best.id; }
+      if (best && bs > 0.05 / act.range) { if (w.ws !== 'hunt') { w.ws = 'hunt'; for (const p of this.players) if (p.id === best.owner) this.warn(p, 'worm', 'Pozor, písečný červ!', best, 14); } w.prey = best.id; }
       else { w.ws = 'roam'; w.prey = 0; }
     }
     let gx = w.rx, gy = w.ry;
     if (w.ws === 'hunt') {
       const e = this.get(w.prey);
-      if (!e || e.dead || e.carried || !this.onSand(e)) { w.ws = 'roam'; w.prey = 0; w.close = false; if (!tame) w.wt = t + 9; return; }
+      if (!e || e.dead || e.carried || !this.onSand(e)) { w.ws = 'roam'; w.prey = 0; w.close = false; if (!tame) w.wt = t + 9 * act.wait; return; }
       gx = e.x; gy = e.y; const d = dist(e, w); w.close = d < 2.4;
-      if (d < 0.8) { w.ws = 'eat'; w.wt = t + 1.7; w.under = false; w.surfT = t; w.close = false; w.x = lerp(w.x, e.x, 0.5); w.y = lerp(w.y, e.y, 0.5); e.stunT = Math.max(e.stunT, t + 1.2); this.emit('wormBite', { x: w.x, y: w.y }); return; }
+      if (d < 0.8) { w.ws = 'eat'; w.wt = t + WORM_EAT; w.under = false; w.surfT = t; w.close = false; w.x = lerp(w.x, e.x, 0.5); w.y = lerp(w.y, e.y, 0.5); e.stunT = Math.max(e.stunT, t + 1.2);
+        const ok = WORM_LAND.map(L => [T_SAND, T_DUNE].includes(this.tile(w.x + L[0], w.y + L[1]))), pr = Math.cos(w.ang) >= 0 ? 0 : 1; w.side = ok[pr] || !ok[1 - pr] ? pr : 1 - pr; // převalí se tam, kde je písek
+        this.emit('wormBite', { x: w.x, y: w.y }); return; }
     } else {
       w.close = false;
       if (gx === undefined || hypot(gx - w.x, gy - w.y) < 1 || t > w.rt) {
@@ -541,7 +545,7 @@ Object.assign(World.prototype, {
     }
     const a = Math.atan2(gy - w.y, gx - w.x); w.ang = turnTo(w.ang, a, w.def.trn * (w.close ? 2 : 1) * dt);
     // u kořisti zpomalí podle odchylky směru, jinak by kolem ní jen kroužil
-    const s = (w.close ? clamp(Math.cos(a - w.ang), 0.25, 1) : 1) * w.def.speed * (w.ws === 'hunt' ? 0.95 : 0.5) * (tame ? 1.45 : 1) * (w.stunT > t ? 0 : 1);
+    const s = (w.close ? clamp(Math.cos(a - w.ang), 0.25, 1) : 1) * w.def.speed * (w.ws === 'hunt' ? 0.95 : 0.5) * (tame ? 1.45 : act.speed) * (w.stunT > t ? 0 : 1);
     for (const off of [0, 0.7, -0.7, 1.4, -1.4, 2.4]) {
       const nx = w.x + Math.cos(w.ang + off) * s * dt, ny = w.y + Math.sin(w.ang + off) * s * dt, q = this.tile(nx + Math.cos(w.ang + off) * 0.3, ny + Math.sin(w.ang + off) * 0.3);
       if (q === T_SAND || q === T_DUNE) { w.x = nx; w.y = ny; w.sp = s; w.moving = true; if (off) { w.ang += off * 0.1; w.rt = Math.min(w.rt || 0, t + 1); } break; }

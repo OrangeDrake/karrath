@@ -21,8 +21,8 @@ class Renderer {
   wy(py) { return (py - this.h / 2) / this.g.cam.z + this.g.cam.y; }
   onScreen(x, y, m = 1) { const c = this.g.cam; return Math.abs(x - c.x) < this.vw / 2 / c.z + m && Math.abs(y - c.y) < this.h / 2 / c.z + m + 1; }
 
-  spr(s, x, y, k, alpha = 1) { const g = this.x; if (alpha !== 1) g.globalAlpha = alpha; g.drawImage(s.c, x - s.ax * k, y - s.ay * k, s.c.width * k, s.c.height * k); if (alpha !== 1) g.globalAlpha = 1; }
-  shad(s, x, y, k) { if (s.s) this.x.drawImage(s.s, x - s.ax * k, y - s.ay * k, s.s.width * k, s.s.height * k); }
+  spr(s, x, y, k, alpha = 1) { const g = this.x; if (alpha !== 1) g.globalAlpha = alpha; if (s.w) g.drawImage(s.c, s.x, s.y, s.w, s.h, x - s.ax * k, y - s.ay * k, s.W * k, s.H * k); else g.drawImage(s.c, x - s.ax * k, y - s.ay * k, s.c.width * k, s.c.height * k); if (alpha !== 1) g.globalAlpha = 1; }
+  shad(s, x, y, k) { const q = s.s; if (!q) return; if (q.w) this.x.drawImage(q.c, q.x, q.y, q.w, q.h, x - q.ax * k, y - q.ay * k, q.W * k, q.H * k); else this.x.drawImage(s.s, x - s.ax * k, y - s.ay * k, s.s.width * k, s.s.height * k); }
 
   frame(alpha, dt) {
     const { g: G } = this, g = this.x, w = G.world, c = G.cam, Z = c.z, fx = G.fx, T = G.team, t = w.time, K = Z / Sprites.PX, now = performance.now() / 1000;
@@ -40,26 +40,26 @@ class Renderer {
     g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); g.globalAlpha = 1;
     // kořenné výrony a miny
     for (const b of w.blooms) if (!b.dead && this.onScreen(b.x, b.y)) { const s = 1 + Math.sin(now * 2 + b.x) * 0.05, r = 0.62 * Z * s, X = this.sx(b.x), Y = this.sy(b.y); const q = g.createRadialGradient(X - r * 0.25, Y - r * 0.2, r * 0.05, X, Y, r); q.addColorStop(0, `rgba(${G.spiceCol},.95)`); q.addColorStop(0.5, `rgba(${G.spiceCol},.6)`); q.addColorStop(0.8, 'rgba(70,24,10,.35)'); q.addColorStop(1, 'rgba(60,20,8,0)'); g.fillStyle = q; g.beginPath(); g.ellipse(X, Y, r, r * 0.86, 0, 0, TAU); g.fill(); g.fillStyle = 'rgba(40,12,6,.55)'; g.beginPath(); g.ellipse(X, Y, r * 0.2, r * 0.13, 0, 0, TAU); g.fill(); }
-    for (const m of w.mines) if (w.teamOf(m.owner) === T && this.onScreen(m.x, m.y)) { const X = this.sx(m.x), Y = this.sy(m.y); g.fillStyle = '#2a2622'; g.beginPath(); g.ellipse(X, Y, Z * 0.15, Z * 0.12, 0, 0, TAU); g.fill(); g.fillStyle = (now * 1.5 + m.x) % 1 < 0.5 ? '#ff5a3a' : '#5a2018'; g.beginPath(); g.arc(X, Y - 1, Z * 0.045, 0, TAU); g.fill(); }
+    for (const m of w.mines) if (w.teamOf(m.owner) === T && this.onScreen(m.x, m.y)) { const X = this.sx(m.x), Y = this.sy(m.y); const mp = w.players[m.owner], s = mp && Sheets.has(mp.faction + '/mine_body') && Sprites.unit('mine', 'body', mp.faction, mp.color, 0); if (s) { g.globalAlpha = 0.42; this.shad(s, X, Y, K); g.globalAlpha = 1; this.spr(s, X, Y, K); } else { g.fillStyle = '#2a2622'; g.beginPath(); g.ellipse(X, Y, Z * 0.15, Z * 0.12, 0, 0, TAU); g.fill(); } g.fillStyle = (now * 1.5 + m.x) % 1 < 0.5 ? '#ff5a3a' : '#5a2018'; g.beginPath(); g.arc(X, Y - Z * 0.05, Z * 0.035, 0, TAU); g.fill(); }
     // vraky
-    for (const k of fx.wreck) { const age = t - k.t; if (age > 16 || !this.onScreen(k.x, k.y)) continue; const s = Sprites.unit(k.e.type, 'body', this.fac(k.e), '#3a3532', k.ang + 0.2); g.globalAlpha = age > 11 ? 1 - (age - 11) / 5 : 1; this.spr(s, this.sx(k.x), this.sy(k.y), K * 0.98, 1); g.globalAlpha = 1; if (age < 8 && Math.random() < 0.1) fx.smoke(k.x, k.y, 0.2, 0.6, 1, '40,36,36', 0.55); }
+    for (const k of fx.wreck) { const age = t - k.t; if (age > 16 || !this.onScreen(k.x, k.y)) continue; const s = Sprites.wreck(k.e.type, this.fac(k.e), this.col(k.e), k.ang + 0.2); g.globalAlpha = age > 11 ? 1 - (age - 11) / 5 : 1; this.spr(s, this.sx(k.x), this.sy(k.y), K * 0.98, 1); g.globalAlpha = 1; if (age < 8 && Math.random() < 0.1) fx.smoke(k.x, k.y, 0.2, 0.6, 1, '40,36,36', 0.55); }
 
     // --- sběr viditelných objektů ---
-    const lx = u => lerp(u.px, u.x, alpha), ly = u => lerp(u.py, u.y, alpha), blds = [], gnd = [], air = [];
+    const lx = u => lerp(u.px, u.x, alpha), ly = u => lerp(u.py, u.y, alpha), blds = [], gnd = [], air = [], prey = new Set(); // prey: kořist v tlamě kreslí červ
     for (const b of w.blds) { if (b.dead) continue; if (w.canSee(T, b)) b.seen = true; if (b.seen && this.onScreen(b.x, b.y, 4)) blds.push(b); }
-    for (const u of w.units) { if (u.dead || u.carried) continue; const X = lx(u), Y = ly(u); if (!this.onScreen(X, Y, 2)) continue; if (u.def.worm) { if (w.visibleTo(T, u.x, u.y) || w.teamOf(u.owner) === T) gnd.push(u); continue; } if (!w.canSee(T, u)) continue; (u.def.air ? air : gnd).push(u); }
+    for (const u of w.units) { if (u.dead || u.carried) continue; const X = lx(u), Y = ly(u); if (!this.onScreen(X, Y, u.def.worm ? 5 : 2)) continue; if (u.def.worm) { if (u.ws === 'eat' && u.prey && this.wormSheet('breach')) { const e = w.get(u.prey); if (e) prey.add(e); } if (w.visibleTo(T, u.x, u.y) || w.teamOf(u.owner) === T) gnd.push(u); continue; } if (!w.canSee(T, u)) continue; (u.def.air ? air : gnd).push(u); }
     // výběr pod jednotkami
     for (const u of G.sel) if (!u.dead && !u.carried) { if (u.isB) { this.selBox(u); continue; } this.ellipse(lx(u), ly(u), u.r + 0.2, u.owner === G.me.id ? 'rgba(170,255,150,.95)' : 'rgba(255,120,90,.95)', 1.6); }
     // --- stíny ---
-    g.globalAlpha = 0.42;
+    g.globalAlpha = 0.42; const crags = (ter.crags || []).filter(q => this.onScreen(q.x, q.y, 2)); for (const q of crags) this.shad(q.s, this.sx(q.x), this.sy(q.y), K * q.k);
     for (const b of blds) if (b.build >= 1) { this.shad(Sprites.bld(b.type, this.fac(b), this.col(b)), this.sx(b.tx), this.sy(b.ty), K); const B = BM[b.type]; if (B.top) this.shad(this.top(b), this.sx(b.tx + (B.spin ? B.spin[0] : 0.5)), this.sy(b.ty + (B.spin ? B.spin[1] : 0.5)), K); }
-    for (const u of gnd) { if (u.def.worm || u.burrowed || u.cloaked) continue; this.unitParts(u, alpha, (s, dx, dy) => this.shad(s, this.sx(lx(u) + dx), this.sy(ly(u) + dy), K)); }
+    for (const u of gnd) { if (u.def.worm || prey.has(u) || u.burrowed || u.cloaked) continue; this.unitParts(u, alpha, (s, dx, dy) => this.shad(s, this.sx(lx(u) + dx), this.sy(ly(u) + dy), K)); }
     g.globalAlpha = 0.3; for (const u of air) { const h = 1.25 * u.z; this.unitParts(u, alpha, (s, dx, dy) => this.shad(s, this.sx(lx(u) + dx + h * SHX), this.sy(ly(u) + dy + h * SHY), K)); if (u.task && u.task.ph) { const q = w.get(u.task.h); if (q) this.shad(Sprites.unit(q.type, 'body', this.fac(q), this.col(q), u.ang, 0), this.sx(lx(u) + h * SHX), this.sy(ly(u) + h * SHY), K); } }
     g.globalAlpha = 1;
     // --- budovy a pozemní jednotky podle hloubky ---
-    const list = blds.filter(b => !b.def.walk).concat(gnd); list.sort((a, b) => (a.isB ? a.ty + a.def.h - 0.45 : a.y + (a.ws === 'eat' ? 1.2 : 0)) - (b.isB ? b.ty + b.def.h - 0.45 : b.y + (b.ws === 'eat' ? 1.2 : 0)));
+    const list = blds.filter(b => !b.def.walk).concat(gnd, crags); list.sort((a, b) => (a.prop ? a.y + 0.15 : a.isB ? a.ty + a.def.h - 0.45 : a.y + (a.ws === 'eat' ? 1.2 : a.def.worm ? -2 : 0)) - (b.prop ? b.y + 0.15 : b.isB ? b.ty + b.def.h - 0.45 : b.y + (b.ws === 'eat' ? 1.2 : b.def.worm ? -2 : 0)));
     for (const b of blds) if (b.def.walk) this.building(b, K, now);
-    for (const e of list) e.isB ? this.building(e, K, now) : e.def.worm ? this.worm(e, lx(e), ly(e), K, now) : this.unit(e, lx(e), ly(e), 0, K, alpha, now);
+    for (const e of list) prey.has(e) ? 0 : e.prop ? this.spr(e.s, this.sx(e.x), this.sy(e.y), K * e.k) : e.isB ? this.building(e, K, now) : e.def.worm ? this.worm(e, lx(e), ly(e), K, now, alpha) : this.unit(e, lx(e), ly(e), 0, K, alpha, now);
     // --- projektily ---
     for (const p of w.projs) { const X = lerp(p.px, p.x, alpha), Y = lerp(p.py, p.y, alpha); if (!w.visibleTo(T, p.x, p.y) || !this.onScreen(X, Y)) continue; this.proj(p, X, Y, Z, now); }
     this.particles(false);
@@ -91,7 +91,7 @@ class Renderer {
   building(b, K, now) {
     const g = this.x, f = this.fac(b), c = this.col(b), s = Sprites.bld(b.type, f, c), X = this.sx(b.tx), Y = this.sy(b.ty), B = BM[b.type], Z = this.g.cam.z;
     if (b.build < 1) { // stavba vyrůstá ze země
-      const full = s.c.height * K, base = Y + b.def.h * Z, topY = Y - s.ay * K, vis = (base - topY) * b.build; g.save(); g.beginPath(); g.rect(X - Z, base - vis, b.def.w * Z + 3 * Z, vis + full); g.clip(); this.spr(s, X, Y, K); g.restore();
+      const full = (s.H || s.c.height) * K, base = Y + b.def.h * Z, topY = Y - s.ay * K, vis = (base - topY) * b.build; g.save(); g.beginPath(); g.rect(X - Z, base - vis, b.def.w * Z + 3 * Z, vis + full); g.clip(); this.spr(s, X, Y, K); g.restore();
       g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.7 * (1 - b.build); g.drawImage(FxTex.glow('255,210,130'), X - Z * 0.3, base - vis - Z * 0.35, (b.def.w + 0.6) * Z, Z * 0.7); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; return;
     }
     this.spr(s, X, Y, K);
@@ -102,7 +102,7 @@ class Renderer {
   // zavolá fn(sprite, dx, dy) pro každou část jednotky
   unitParts(u, alpha, fn) {
     const f = this.fac(u), c = this.col(u), m = MEN[u.type], a = u.pAng + angDiff(u.pAng, u.ang) * alpha;
-    if (m) { const tot = u.def.men, n = Math.max(1, Math.ceil((u.hp / u.maxHp) * tot)), P = tot === 1 ? [[0, 0]] : tot === 2 ? [[0.02, -0.15], [-0.02, 0.15]] : [[0.15, 0], [-0.1, -0.16], [-0.1, 0.16]], cs = Math.cos(a), sn = Math.sin(a); const L = []; for (let i = 0; i < n; i++) L.push([P[i][0] * cs - P[i][1] * sn, P[i][0] * sn + P[i][1] * cs, i]); L.sort((p, q) => p[1] - q[1]); for (const q of L) { const fr = u.moving ? ((u.walk * 6.5 + q[2] * 1.7) | 0) % 4 : 0; fn(Sprites.unit(u.type, 'body', f, c, a, fr), q[0], q[1]); } return; }
+    if (m) { const tot = u.def.men, n = Math.max(1, Math.ceil((u.hp / u.maxHp) * tot)), P = tot === 1 ? [[0, 0]] : tot === 2 ? [[0.02, -0.15], [-0.02, 0.15]] : [[0.15, 0], [-0.1, -0.16], [-0.1, 0.16]], cs = Math.cos(a), sn = Math.sin(a); const L = []; for (let i = 0; i < n; i++) L.push([P[i][0] * cs - P[i][1] * sn, P[i][0] * sn + P[i][1] * cs, i]); L.sort((p, q) => p[1] - q[1]); for (const q of L) { const fr = u.moving ? 1 + (((u.walk * 16 + q[2] * 2.7) | 0) % 8) : 0; fn(Sprites.unit(u.type, 'body', f, c, a, fr), q[0], q[1]); } return; }
     const D = UM[u.type]; let fr = 0; if (D.frames) fr = u.def.air ? ((u.walk * (u.type === 'orni' ? 18 : 9)) | 0) % 4 : u.type === 'drummer' ? (this.g.world.time % 1.5 < 0.3 ? 1 : 0) : (u.type === 'harv' && u.digT > this.g.world.time - 0.2 ? (this.g.world.time * 12) | 0 : (u.walk * 9) | 0) % D.frames;
     fn(Sprites.unit(u.type, 'body', f, c, a, fr), 0, 0);
     if (D.turret) { const ta = u.pT + angDiff(u.pT, u.tAng) * alpha, mo = Sprites.mount(u.type, a); let r = 0; const rc = this.g.world.time - (u.recoil || -9); if (rc < 0.22) r = 0.1 * (1 - rc / 0.22); fn(Sprites.unit(u.type, 'turret', f, c, ta, 0), mo.x - Math.cos(ta) * r, mo.y - Math.sin(ta) * r); }
@@ -119,13 +119,24 @@ class Renderer {
     if (u.aegisT > t || u.bubbleT > t) { const r = Z * (u.r + 0.32), x = this.sx(X), y = this.sy(Y, h + 0.15); const q = g.createRadialGradient(x, y, r * 0.55, x, y, r); q.addColorStop(0, 'rgba(110,180,255,0)'); q.addColorStop(0.82, 'rgba(120,190,255,.22)'); q.addColorStop(1, 'rgba(170,220,255,.75)'); g.fillStyle = q; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); }
     if (u.fuseT) { g.fillStyle = '#ffb060'; g.font = `700 ${Z * 0.42}px Bahnschrift, sans-serif`; g.textAlign = 'center'; g.fillText(Math.ceil(u.fuseT - t), this.sx(X), this.sy(Y, h + 0.95)); }
   }
-  worm(u, X, Y, K, now) {
-    const w = this.g.world, t = w.time, Z = this.g.cam.z, g = this.x; if (u.ws === 'sleep') return;
-    if (u.ws === 'eat' || u.ws === 'dive') { const left = u.wt - t, tot = u.ws === 'eat' ? 1.7 : 1.3, p = clamp(1 - left / tot, 0, 1), rise = Math.sin(Math.min(1, p * 1.15) * Math.PI); const s = Sprites.worm('maw', u.ws === 'eat' ? clamp(Math.round((p < 0.5 ? p * 2 : (1 - p) * 2) * 5), 0, 5) : 1), x = this.sx(X), base = this.sy(Y) + Z * 0.45, d = (1 - rise) * 2.6 * Z; g.globalAlpha = 0.45; g.fillStyle = '#2a160c'; g.beginPath(); g.ellipse(x, base - Z * 0.1, Z * 1.25 * rise, Z * 0.75 * rise, 0, 0, TAU); g.fill(); g.globalAlpha = 1; g.save(); g.beginPath(); g.moveTo(x - Z * 3, base - Z * 5); g.lineTo(x + Z * 3, base - Z * 5); g.lineTo(x + Z * 3, base); g.ellipse(x, base - Z * 0.05, Z * 1.2, Z * 0.5, 0, 0, Math.PI); g.lineTo(x - Z * 3, base); g.clip(); this.spr(s, x, this.sy(Y) + Z * 0.55 + d, K * 1.95); g.restore(); g.globalAlpha = 0.8; for (let i = 0; i < 7; i++) { const a = Math.PI * (i / 6), r = Z * 0.95; g.drawImage(FxTex.puff(this.g.dustCol, i % 3), x + Math.cos(a) * Z * 1.15 - r / 2, base + Math.sin(a) * Z * 0.42 - r / 2, r, r); } g.globalAlpha = 1; return; }
-    // hřbet pod pískem: řada vystouplých článků
-    const vis = !u.under, hunt = u.ws === 'hunt'; u.trail = u.trail || []; const T = u.trail; if (!T.length || hypot(T[0][0] - X, T[0][1] - Y) > 0.12) { T.unshift([X, Y]); if (T.length > 34) T.pop(); }
-    for (let i = T.length - 1; i > 0; i -= 2) { const r = Z * (0.62 - i * 0.012); g.globalAlpha = (hunt ? 0.5 : 0.28) * (1 - i / 36); g.drawImage(FxTex.puff(this.g.dustCol, i % 3), this.sx(T[i][0]) - r, this.sy(T[i][1]) - r, r * 2, r * 1.8); } g.globalAlpha = 1;
-    if (vis || (hunt && dist(u, { x: X, y: Y }) < 9)) for (let i = 4; i >= 0; i--) { const q = T[Math.min(T.length - 1, i * 4)]; if (!q) continue; const up = (vis ? 0.12 : -0.18) + Math.sin(now * 6 - i * 1.1) * 0.09, x = this.sx(q[0]), y = this.sy(q[1]); g.save(); g.beginPath(); g.rect(x - Z, y - Z * 1.4, Z * 2, Z * 1.5); g.clip(); this.spr(Sprites.worm('seg', Math.min(4, i), u.ang), x, this.sy(q[1], up - 0.12), K); g.restore(); }
+  wormSheet(n) { const k = 'worm/' + n; if (!Sheets.has(k)) return null; const s = Sheets.get(k, this.g.sandTint); return s.st === 1 ? s : null; }
+  // Červ: výpad je animace z Blenderu (blender/worm.py), plavání a vlna pod pískem mají 24 směrů
+  worm(u, X, Y, K, now, alpha) {
+    const w = this.g.world, t = w.time, Z = this.g.cam.z, g = this.x; if (u.ws === 'sleep') return; const x = this.sx(X), y = this.sy(Y), dt = clamp(now - (u.rT || now), 0, 0.1); u.rT = now;
+    const put = (s, a) => { if (a < 0.02) return; g.globalAlpha = 0.42 * a; this.shad(s, x, y, K); g.globalAlpha = a; this.spr(s, x, y, K); g.globalAlpha = 1; };
+    const swim = this.wormSheet('swim'), wake = this.wormSheet('wake'), D = u.trailD || (u.trailD = { d: 0, x: X, y: Y }); D.d += Math.min(0.5, hypot(X - D.x, Y - D.y)); D.x = X; D.y = Y;
+    const glide = (s, a) => { if (s) put(Sheets.cell(s, Sprites.dir(u.ang, s.m.d), ((((D.d / s.m.wl) % 1) * s.m.f) | 0) % s.m.f), a); };
+    if (u.ws === 'eat') {
+      const B = this.wormSheet('breach'), k = WORM_EAT - (u.wt - t) + (alpha - 1) / 30; if (!B) { this.spr(Sprites.worm('maw', clamp(Math.round(Math.sin((k / WORM_EAT) * Math.PI) * 5), 0, 5)), x, y, K * 1.9 * Math.sin((clamp(k, 0.1, WORM_EAT - 0.1) / WORM_EAT) * Math.PI)); return; } if (k < 0.2) glide(swim, (u.up || 0) * (1 - k / 0.2)); u.up = 0;
+      const f = clamp((k * 22) | 0, 0, B.m.f - 1); put(Sheets.cell(B, u.side || 0, f), 1);
+      const e = u.prey && w.get(u.prey), m = B.m.mouth[f]; if (!e) return; const lift = 0.45 * smooth(0, 0.13, k); if (!m || k < 0.16) { this.unit(e, lerp(e.px, e.x, alpha), lerp(e.py, e.y, alpha), lift, K, alpha, now); return; } // kořist padá do jícnu, přední čelist ji zakrývá
+      const dx = u.side ? -1 : 1, cx = x + m[0] * dx * Z, cy = y + m[1] * Z, r = m[2] * Z, q = smooth(0.2, 0.74, k), h = smooth(0.16, 0.34, k), ex = lerp(e.px, e.x, alpha), ey = lerp(e.py, e.y, alpha), z = 1 - 0.5 * q, tx = lerp(this.sx(ex), cx, h), ty = lerp(this.sy(ey, lift), cy + r * 0.12, h);
+      g.save(); g.beginPath(); g.moveTo(cx + r, cy); g.arc(cx, cy, r, 0, Math.PI); g.lineTo(cx - r, cy - Z * 2.5 * (1 - q)); g.lineTo(cx + r, cy - Z * 2.5 * (1 - q)); g.clip(); g.filter = `brightness(${1 - 0.6 * q})`; g.translate(tx, ty); g.rotate(q * 0.5 * dx); g.scale(z, z); g.translate(-this.sx(ex), -this.sy(ey)); this.unit(e, ex, ey, 0, K, alpha, now); g.restore(); return;
+    }
+    const up = u.ws !== 'dive' && (!u.under || u.ws === 'hunt') ? 1 : 0; u.up = u.up === undefined ? up : u.up + clamp(up - u.up, -dt * 2.2, dt * 2.2);
+    const T = u.trail = u.trail || []; if (T.length && hypot(T[0][0] - X, T[0][1] - Y) > 1.5) T.length = 0; if (!T.length || hypot(T[0][0] - X, T[0][1] - Y) > 0.12) { T.unshift([X, Y]); if (T.length > 60) T.pop(); }
+    for (let i = T.length - 1; i > 24; i -= 3) { const r = Z * (0.7 - i * 0.004); g.globalAlpha = 0.2 * (1 - i / 62); g.drawImage(FxTex.puff(this.g.dustCol, i % 8), this.sx(T[i][0]) - r, this.sy(T[i][1]) - r, r * 2, r * 1.8); } g.globalAlpha = 1;
+    glide(wake, u.ws === 'dive' ? clamp((u.wt - t) * 1.2, 0, 1) : 1 - u.up * u.up); glide(swim, u.up); if (!swim && up) for (let i = 4; i >= 0; i--) { const q = T[Math.min(T.length - 1, i * 4)]; this.spr(Sprites.worm('seg', i, u.ang), this.sx(q[0]), this.sy(q[1]), K); } // náhradní kresba bez obrázků
     if (u.tame !== undefined && w.teamOf(u.owner) === this.g.team) this.ellipse(X, Y, 0.95, 'rgba(255,214,110,.8)', 1.5, [6, 5]);
   }
   proj(p, X, Y, Z, now) {
@@ -137,7 +148,9 @@ class Renderer {
   }
   particles(top) {
     const g = this.x, Z = this.g.cam.z, w = this.g.world, T = this.g.team; const P = this.g.fx.p;
-    for (const p of P) { const add = p.k === 'glow' || p.k === 'spark', hot = add || p.k === 'fire'; if (hot !== top) continue; if (!this.onScreen(p.x, p.y, 2)) continue; const k = p.t / p.life, X = this.sx(p.x), Y = this.sy(p.y, p.z);
+    for (const p of P) { const add = p.k === 'glow' || p.k === 'spark', hot = add || p.k === 'fire' || p.k === 'boom'; if (hot !== top) continue; if (!this.onScreen(p.x, p.y, 2)) continue; const k = p.t / p.life, X = this.sx(p.x), Y = this.sy(p.y, p.z);
+      if (p.k === 'boom' || p.k === 'chunk') { g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+      if (p.k === 'boom') { const c = FxTex.boom(p.fk, k), s = Z * p.s0 * 1.25; if (c) g.drawImage(c.c, c.x, c.y, c.w, c.h, X - s / 2, Y - s / 2, s, s); continue; }
       if (p.k === 'chunk') { g.fillStyle = '#2b2422'; const s = Z * p.s0; g.fillRect(X - s / 2, Y - s / 2, s, s); continue; }
       const s = Z * lerp(p.s0, p.s1, p.k === 'puff' ? Math.sqrt(k) : k); let a = p.a * (p.k === 'puff' ? Math.min(1, k * 8) * (1 - k) * (1 - k * 0.3) : p.k === 'fire' ? (k < 0.6 ? 1 : (1 - k) / 0.4) : 1 - k * k); if (a < 0.01) continue; g.globalAlpha = a; g.globalCompositeOperation = add ? 'lighter' : 'source-over'; if (p.k === 'fire' && p.s1 < p.s0) { g.drawImage(FxTex.flame(p.fk, Math.min(2, (k * 3) | 0)), X - s / 2, Y - s * 1.45, s, s * 1.67); continue; } g.drawImage(p.k === 'fire' ? FxTex.fire(p.fk, Math.min(3, (k * 4) | 0)) : p.tex, X - s / 2, Y - s / 2, s, s); }
     g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
