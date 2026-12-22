@@ -201,11 +201,13 @@ const SUPERS = {
   wormwrath: { name: 'Hněv pouště', time: 220, desc: 'Obří bouře a tři červi se přeženou cílovou oblastí.' },
 };
 
+// think = prodleva mezi rozhodnutími, adapt = jak silně reaguje na složení nepřítele,
+// prongs = nejvíc směrů útoku najednou, scout = prodleva mezi průzkumníky
 const DIFFS = {
-  easy:   { name: 'Lehký', income: 0.8, think: 2.4, first: 330, waveMul: 0.6, ab: 0.25, maxHarv: 2 },
-  normal: { name: 'Střední', income: 1.0, think: 1.5, first: 240, waveMul: 1, ab: 0.6, maxHarv: 4 },
-  hard:   { name: 'Těžký', income: 1.25, think: 0.9, first: 180, waveMul: 1.35, ab: 0.9, maxHarv: 5 },
-  brutal: { name: 'Brutální', income: 1.7, think: 0.6, first: 130, waveMul: 1.8, ab: 1, maxHarv: 6 },
+  easy:   { name: 'Lehký', income: 0.8, think: 2.4, first: 330, waveMul: 0.6, ab: 0.25, maxHarv: 2, adapt: 0.4, prongs: 1, scout: 90 },
+  normal: { name: 'Střední', income: 1.0, think: 1.5, first: 240, waveMul: 1, ab: 0.6, maxHarv: 4, adapt: 0.9, prongs: 2, scout: 45 },
+  hard:   { name: 'Těžký', income: 1.25, think: 0.9, first: 180, waveMul: 1.35, ab: 0.9, maxHarv: 5, adapt: 1.2, prongs: 2, scout: 28 },
+  brutal: { name: 'Brutální', income: 1.7, think: 0.6, first: 130, waveMul: 1.8, ab: 1, maxHarv: 6, adapt: 1.4, prongs: 3, scout: 18 },
 };
 
 const T_SAND = 0, T_ROCK = 1, T_MOUNT = 2, T_DUNE = 3;

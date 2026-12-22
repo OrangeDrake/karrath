@@ -9,7 +9,8 @@ Strategie v reálném čase ve stylu klasických pouštních RTS. Běží v proh
 - 4 frakce, každá se 4 unikátními jednotkami, pasivní výhodou a superzbraní
 - 12 společných jednotek; schopnost má každá jednotka kromě transportéru a používá ji sama, jen stavební dvůr rozkládáte ručně; pravým tlačítkem na ikonu se automatika vypne
 - těžba koření, energie, výzkum, písční červi, zkušenosti jednotek
-- počítačoví protivníci s volitelnou obtížností, 2 až 4 hráči, týmy
+- počítačoví protivníci s volitelnou obtížností, 2 až 4 hráči, týmy; mapu zkoumají průzkumníky, vědí jen to, co viděli, vyrábějí protiváhu k vaší armádě a útočí z více stran
+- volba aktivity červů a skrytí náhledu vygenerované mapy
 - generátor náhodných map: 5 typů krajiny, 4 prostředí, velikost, hory, koření, červi, souměrnost; stejné semínko se stejným nastavením dá stejnou mapu
 
 ## Ovládání
@@ -49,6 +50,7 @@ python blender/manifest.py                                     nakonec vždy: se
 
 ```
 node test/abilities.js            účinek schopností, zbraní a superzbraní
+node test/ai.js                   průzkum, protiváha a útoky protivníka
 node test/duel.js 25 normal       zápasy počítače proti počítači
 node test/balance.js 10 normal    turnaj frakcí (několik minut, 14 vláken)
 ```

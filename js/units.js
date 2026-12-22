@@ -336,9 +336,9 @@ Object.assign(World.prototype, {
   // mapa ohrožení pro těžbu: známé nepřátelské budovy, viditelné jednotky a místa nedávných útoků
   threatMap(o) {
     const C = (this.thr = this.thr || {}), c = C[o]; if (c && this.time - c.t < 2) return c.m;
-    const { W, H } = this, m = c ? c.m.fill(0) : new Float32Array(W * H), T = this.teamOf(o), ai = this.players[o].ai;
+    const { W, H } = this, m = c ? c.m.fill(0) : new Float32Array(W * H), T = this.teamOf(o);
     const put = (x, y, r, v) => { for (let j = Math.max(0, Math.floor(y - r)); j <= Math.min(H - 1, y + r); j++) for (let i = Math.max(0, Math.floor(x - r)); i <= Math.min(W - 1, x + r); i++) { const d = hypot(i + 0.5 - x, j + 0.5 - y); if (d < r) { const k = j * W + i; m[k] = Math.min(150, m[k] + v * (1.2 - 0.7 * d / r)); } } };
-    for (const b of this.blds) if (!b.dead && this.enemies(o, b.owner) && (ai || this.expl[T][this.idx(b.x, b.y)])) { const w = WEAPONS[b.def.weapon]; put(b.x, b.y, w ? w.range + 3 : 9, w ? 80 : 40); }
+    for (const b of this.blds) if (!b.dead && this.enemies(o, b.owner) && this.expl[T][this.idx(b.x, b.y)]) { const w = WEAPONS[b.def.weapon]; put(b.x, b.y, w ? w.range + 3 : 9, w ? 80 : 40); }
     for (const e of this.units) if (!e.dead && !e.def.worm && e.def.weapon && this.enemies(o, e.owner) && this.canSee(T, e)) put(e.x, e.y, WEAPONS[e.def.weapon].range + 3, 18);
     for (const d of (this.danger && this.danger[o]) || []) if (d.t > this.time) put(d.x, d.y, 8, 60);
     C[o] = { t: this.time, m }; return m;
